@@ -2889,6 +2889,7 @@ function abreAjustes(){
       b.onclick=()=>{r[2]();sfx.click();draw();setTimeout(draw,400);};row.appendChild(b);box.appendChild(row);});
     [['Volume da música','musVol'],['Volume dos efeitos','fxVol'],['Velocidade da fala','fala']].forEach((v)=>{const r=el('label','rowc','<span>'+v[0]+'</span>'),i=el('input');i.type='range';i.min=v[1]==='fala'?.6:0;i.max=v[1]==='fala'?1.3:1;i.step=.1;i.value=S[v[1]];i.setAttribute('aria-label',v[0]);i.oninput=()=>{S[v[1]]=+i.value;store.set(v[1],S[v[1]]);};i.onchange=()=>{if(v[1]==='fala')say('Assim eu falo!');else sfx.click();};r.appendChild(i);box.appendChild(r);});
     try{const vz=speechSynthesis.getVoices().filter((x)=>/^pt/i.test(x.lang));if(vz.length>1){const cur=store.get('voz','');const r=el('div','rowc','<span>Voz</span>'),vb=el('button','btn',cur||vz[0].name);vb.onclick=()=>{const i=vz.findIndex((x)=>x.name===(store.get('voz','')||vz[0].name));const nx=vz[(i+1)%vz.length];store.set('voz',nx.name);vb.textContent=nx.name;say('Olá! Esta é a minha voz.');};r.appendChild(vb);box.appendChild(r);}}catch(e){}
+    {const ca=el('div','rowc','<span>Conta</span>'),cb=el('button','btn'+(mjSes()?'':' off'),mjSes()?' '+mjSes().nome:'Entrar / criar conta');cb.onclick=()=>{o.remove();abreConta12();};ca.appendChild(cb);box.appendChild(ca);}
     {const pr=el('div','rowc','<span>Perfil</span>'),pb=el('button','btn',perfNomes12()[perfAtual12()]);pb.onclick=()=>{o.remove();abrePerfis12();};pr.appendChild(pb);box.appendChild(pr);}
     const f=el('div','wbbtns'),p=el('button','btn','Cores e mascote'),p2=el('button','btn','Para os pais'),c=el('button','btn','Fechar');
     p.onclick=()=>{o.remove();abrePaleta();};p2.onclick=()=>{o.remove();pais();};c.onclick=()=>o.remove();f.appendChild(p);f.appendChild(p2);f.appendChild(c);box.appendChild(f);
@@ -3817,6 +3818,72 @@ function gParImpar(lv){
     big:'<span class="word" style="font-size:72px">'+v+'</span>'+(v<=12?'<div class="objs" style="font-size:30px">'+''.repeat(v)+'</div>':''),
     opts:[{html:'PAR',key:'P',cls:'wordo',ok:par},{html:'ÍMPAR',key:'I',cls:'wordo',ok:!par},{html:'Nenhum dos dois',key:'N',cls:'wordo',ok:false},{html:'Os dois',key:'O',cls:'wordo',ok:false}]};
 }
+
+/* ---------- Conta (login) com nuvem — Supabase via fetch, sem biblioteca ---------- */
+const MJ_CFG=Object.assign({url:'https://qfrmdtsblgzngiiwiwvo.supabase.co',key:'sb_publishable_XzGI7C2XDGhXKsWhgMmxtw_LmT-1XHQ'},(()=>{try{return JSON.parse(localStorage.getItem('atm3g_cfg')||'{}');}catch(e){return{};}})());
+const mjOn=()=>/^https:\/\//.test(MJ_CFG.url)&&MJ_CFG.key.length>20;
+const mjSes=()=>{try{return JSON.parse(localStorage.getItem('atm3g_sessao')||'null');}catch(e){return null;}};
+const mjSetSes=(s)=>{try{if(s)localStorage.setItem('atm3g_sessao',JSON.stringify(s));else localStorage.removeItem('atm3g_sessao');}catch(e){}};
+async function mjFetch(path,opt,tok){
+  const h=Object.assign({apikey:MJ_CFG.key,'Content-Type':'application/json'},(opt&&opt.headers)||{});if(tok)h.Authorization='Bearer '+tok;
+  const r=await fetch(MJ_CFG.url.replace(/\/$/,'')+path,Object.assign({},opt,{headers:h}));let j=null;try{j=await r.json();}catch(e){}
+  if(!r.ok)throw new Error((j&&(j.msg||j.error_description||j.message||j.error))||('Erro '+r.status));return j;
+}
+function mjSessao(j){const s={tok:j.access_token,ref:j.refresh_token,exp:Date.now()+((j.expires_in||3600)-60)*1000,uid:j.user&&j.user.id,nome:(j.user&&j.user.email||'').split('@')[0]};mjSetSes(s);return s;}
+async function mjToken(){let s=mjSes();if(!s)return null;if(Date.now()<s.exp)return s.tok;
+  try{const j=await mjFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:s.ref})});return mjSessao(j).tok;}catch(e){if(/invalid|expired|not found/i.test(e.message))mjSetSes(null);return null;}}
+const mjEmail=(u)=>u.toLowerCase().replace(/[^a-z0-9]/g,'')+'@mundojuju.app';
+function mjColeta(){const d={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.indexOf('atm3')===0&&k!=='atm3g_sessao')d[k]=localStorage.getItem(k);}}catch(e){}return d;}
+let mjUlt='';
+async function mjEnviar(forca){
+  const tk=await mjToken();if(!tk)return false;const s=mjSes(),d=mjColeta(),str=JSON.stringify(d);if(!forca&&str===mjUlt)return true;
+  try{await mjFetch('/rest/v1/progresso?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:s.uid,dados:d,atualizado:new Date().toISOString()})},tk);mjUlt=str;try{localStorage.setItem('atm3g_sync',String(Date.now()));}catch(e){}return true;}catch(e){return false;}
+}
+async function mjBaixar(){const tk=await mjToken();if(!tk)return null;const s=mjSes();
+  const j=await mjFetch('/rest/v1/progresso?user_id=eq.'+s.uid+'&select=dados',{method:'GET'},tk);return j&&j[0]?j[0].dados:null;}
+function mjAplica(d){Object.keys(d||{}).forEach((k)=>{if(k.indexOf('atm3')===0&&k!=='atm3g_sessao'&&typeof d[k]==='string'){try{localStorage.setItem(k,d[k]);}catch(e){}}});}
+function mjTemProgresso(){try{return Object.keys(mjColeta()).some((k)=>/stars$|phase$|tempo$/.test(k)&&localStorage.getItem(k)&&localStorage.getItem(k)!=='0'&&localStorage.getItem(k)!=='{}');}catch(e){return false;}}
+function mjLimpaLocal(){try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.indexOf('atm3')===0&&k!=='atm3g_cfg')ks.push(k);}ks.forEach((k)=>localStorage.removeItem(k));}catch(e){}}
+function abreConta12(gate){
+  const o=el('div','ov'),box=el('div','wbbox');
+  function msg(t,ruim){m.textContent=t;m.style.color=ruim?'#c92a2a':'#2b8a3e';}
+  const m=el('div','status','');
+  function tela(){
+    box.innerHTML='';const s=mjSes();
+    if(!mjOn()){box.innerHTML='<div class="wbt" style="font-size:1.6rem">Conta ainda não configurada</div><div class="wbsub">Área dos pais: cole aqui a URL e a chave (anon/public) do seu projeto Supabase.</div>';
+      const cu=el('input','senha'),ck=el('input','senha'),cs=el('button','btn','Salvar configuração');cu.placeholder='https://xxxx.supabase.co';ck.placeholder='chave anon / publishable';
+      cs.onclick=()=>{try{localStorage.setItem('atm3g_cfg',JSON.stringify({url:cu.value.trim(),key:ck.value.trim()}));}catch(e){}location.reload();};[cu,ck,cs].forEach((x)=>box.appendChild(x));}
+    else if(s){
+      const t=+localStorage.getItem('atm3g_sync')||0;
+      box.innerHTML='<div class="wbt" style="font-size:1.6rem"> '+s.nome+'</div><div class="wbsub">'+(t?'Último salvamento na nuvem: '+new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'Ainda não salvou')+'</div>';
+      const sv=el('button','btn',' Salvar agora'),ba=el('button','btn off',' Baixar da nuvem'),sa=el('button','btn off',' Trocar de conta / sair');
+      sv.onclick=async()=>{msg('Salvando...');msg((await mjEnviar(true))?'Salvo na nuvem!':'Não consegui salvar. Verifique a internet.',0);tela();};
+      ba.onclick=async()=>{if(!confirm('Trocar o progresso deste aparelho pelo da nuvem?'))return;try{const d=await mjBaixar();if(!d){msg('Não há nada na nuvem ainda.',1);return;}mjAplica(d);msg('Pronto! Recarregando...');setTimeout(()=>location.reload(),800);}catch(e){msg(e.message,1);}};
+      sa.onclick=async()=>{msg('Salvando antes de sair...');const okk=await mjEnviar(true);if(!okk&&!confirm('Não consegui salvar o progresso na nuvem. Se continuar, o progresso deste aparelho que ainda não foi salvo será perdido. Continuar mesmo assim?'))return;mjLimpaLocal();mjSetSes(null);try{sessionStorage.removeItem('mj_skip');}catch(e){}location.reload();};
+      [sv,ba,sa,m].forEach((x)=>box.appendChild(x));
+    }else{
+      box.innerHTML='<div class="wbt" style="font-size:1.6rem">'+(gate?'Bem-vindo ao Mundo Digital da Juju! ':'Entrar na conta')+'</div><div class="wbsub">'+(gate?'Entre ou crie uma conta para guardar seu progresso e jogar em qualquer aparelho. ':'')+'Use um nome de usuário e uma senha. Não use o seu nome completo nem senhas que você usa em outros lugares.</div>';
+      const u=el('input','senha'),p=el('input','senha');u.placeholder='nome de usuário';u.maxLength=20;u.autocomplete='username';p.type='password';p.placeholder='senha (6 ou mais)';p.autocomplete='current-password';
+      const en=el('button','btn','Entrar'),cr=el('button','btn off','Criar conta');
+      const fim=async(j)=>{mjSessao(j);msg('Conectado!');try{const d=await mjBaixar();if(d&&(!mjTemProgresso()||confirm('Já existe progresso salvo nesta conta. Usar o da nuvem? (Cancelar mantém o deste aparelho e envia para a nuvem.)'))){mjAplica(d);setTimeout(()=>location.reload(),600);return;}await mjEnviar(true);}catch(e){}tela();};
+      const go=(novo)=>async()=>{const un=u.value.trim();if(un.replace(/[^a-z0-9]/gi,'').length<3){msg('Nome de usuário: pelo menos 3 letras ou números.',1);return;}if(p.value.length<6){msg('A senha precisa de 6 ou mais caracteres.',1);return;}
+        msg('Aguarde...');try{if(novo){const j=await mjFetch('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:mjEmail(un),password:p.value})});if(!j.access_token){msg('Conta criada, mas o projeto exige confirmação de e-mail. Peça aos pais para desligar "Confirm email".',1);return;}await fim(j);}
+          else{await fim(await mjFetch('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:mjEmail(un),password:p.value})}));}}
+        catch(e){msg(/already|registered/i.test(e.message)?'Esse nome de usuário já existe. Tente outro ou entre.':/invalid login/i.test(e.message)?'Usuário ou senha incorretos.':'Não deu certo: '+e.message,1);}};
+      en.onclick=go(false);cr.onclick=go(true);p.onkeydown=(e)=>{if(e.key==='Enter')en.click();};
+      [u,p,en,cr,m].forEach((x)=>box.appendChild(x));
+    }
+    const f=el('div','wbbtns'),c=el('button','btn',(gate&&mjOn()&&!s)?'Agora não':'Fechar');c.onclick=()=>{if(gate)try{sessionStorage.setItem('mj_skip','1');}catch(e){}o.remove();};f.appendChild(c);box.appendChild(f);
+  }
+  tela();o.appendChild(box);document.body.appendChild(o);
+}
+(function(){
+  if(!mjOn())return;
+  setTimeout(()=>{try{if(!mjSes()&&!sessionStorage.getItem('mj_skip'))abreConta12(true);}catch(e){}},700);
+  setInterval(()=>{if(mjSes()&&!document.hidden)mjEnviar(false);},45000);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&mjSes())mjEnviar(false);});
+  window.addEventListener('pagehide',()=>{if(mjSes())mjEnviar(false);});
+})();
 const CATS={mundo:['Bichos e Mundo',''],letras:['Letras e Palavras',''],numeros:['Números e Contas',''],teclado:['Teclado',''],mouse:['Mouse e Ação',''],mente:['Memória e Lógica',''],ciber:['Ciências e Cidadania Digital',''],arte:['Música e Arte','']};
 const CATOF={a_bolhas:'mouse',a_estrelas:'mouse',a_lanche:'mouse',a_esconde:'mouse',a_combine:'mouse',a_bolhacor:'mouse',a_cesta:'mouse',a_alvo:'mouse',b_toupeira:'mouse',b_lugar:'mouse',b_caminho:'mouse',b_cesta:'mouse',b_alvo:'mouse',b_bolhanum:'mouse',c_mouse:'mouse',c_cesta:'mouse',c_caminho:'mouse',c_bolhasoma:'mouse',c_bolhaletra:'mouse',a_magico:'teclado',b_digite:'teclado',b_coelho:'teclado',b_chuvavogal:'teclado',b_digcurta:'teclado',b_digitenum:'teclado',c_palavras:'teclado',c_chuva:'teclado',c_teclas:'teclado',c_labirinto:'teclado',c_digitenum:'teclado',a_colorir:'arte',a_xilofone:'arte',b_musica:'arte',a_tamanho:'mente',a_igual:'mente',a_memoria:'mente',b_sombras:'mente',b_intruso:'mente',b_sequencia:'mente',b_luzes:'mente',b_memoria:'mente',b_tamanhos:'mente',c_memoria:'mente',c_luzes:'mente',c_dias:'mente',c_meses:'mente',c_planetas:'mente',c_parimpar:'mente',b_letras:'letras',b_vogais:'letras',b_letrafacil:'letras',b_ligarvogal:'letras',b_monte:'letras',c_primeira:'letras',c_silabas:'letras',c_nsilabas:'letras',c_opostos:'letras',c_alfabeto:'letras',c_ultima:'letras',c_orto:'letras',c_ligarletra:'letras',c_monte:'letras',c_seqletra:'letras',a_contar:'numeros',b_numeros:'numeros',b_maismenos:'numeros',b_somafig:'numeros',b_numordem:'numeros',c_soma:'numeros',c_sub:'numeros',c_tabuada:'numeros',c_div:'numeros',c_maior:'numeros',c_relogio:'numeros',c_extenso:'numeros',c_seqnum:'numeros',c_numordem:'numeros',c_dobro:'numeros',c_antes:'numeros',c_lados:'numeros',c_troco:'numeros'};
 Object.assign(CATOF,{d_mercado:'numeros',d_caca:'letras',e_pontua:'teclado',e_planilha:'numeros',d_robo:'mente',e_blocos:'mente',e_sudoku:'numeros',d_atalhos:'teclado',d_pastas:'mouse',e_detetive:'mente',e_senhas:'teclado',d_relampago:'numeros',d_corrida:'teclado',e_binario:'numeros',a_classifica:'mente',a_pesca:'mouse',b_classifica:'mente',b_baloes:'numeros',b_velha:'mente',c_classifica:'mente',c_secreta:'letras',c_desliza:'mente',c_tabuada:'numeros',a_agudo:'arte',a_padrao:'arte',b_genio:'arte',b_mistura:'arte',c_nota:'arte',c_simetria:'arte',d_compor:'arte',e_rgb:'arte',d_solar:'mundo',d_corpo:'mundo',d_agua:'mundo',e_eco:'mundo',e_geo:'mundo',e_orto:'letras',e_classe:'letras',b_ritmo:'arte',a_andamento:'arte',c_piano:'arte',d_duracao:'arte',e_caleido:'arte',b_contorno:'arte',c_teoriacores:'arte',d_perspectiva:'arte',a_dispositivos:'ciber',a_partes:'ciber',b_privacidade:'ciber',b_entradasaida:'ciber',b_email:'ciber',c_noticia:'ciber',c_respeito:'ciber',c_nuvem:'ciber',d_laco:'ciber',d_saidaprog:'ciber',d_pixels:'ciber',e_internet:'ciber',a_inicial:'letras',a_minuscula:'letras',d_frase:'letras',d_acento:'letras',d_plural:'letras',d_sinonimo:'letras',a_apertaletra:'teclado',a_numerotec:'teclado',a_digite:'teclado',d_duplo:'mouse',d_direito:'mouse',d_precisao:'mouse',e_seqcliques:'mouse',e_trilha:'mouse',d_padroes:'mente',d_silogismo:'mente',d_balanca:'mente',d_portas:'mente',a_conte:'numeros',a_somafig:'numeros',c_habitat:'mundo',c_cadeia:'mundo',a_pontos:'arte',a_bateria:'arte',a_quadro:'arte',a_maior:'numeros',a_forme:'letras',b_pixel:'arte',b_sequencia:'numeros',b_relogio:'numeros',b_rima:'letras',b_silaba:'letras',b_mapa:'teclado',c_antonimos:'letras',c_alfabeto:'teclado',c_teclasesp:'teclado',d_fracoes:'numeros',d_pauta:'arte',e_equacao:'numeros'});
