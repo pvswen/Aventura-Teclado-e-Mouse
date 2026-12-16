@@ -692,6 +692,23 @@ body.ct .gc,body.ct .assc,body.ct .chip,body.ct .segb,body.ct .busca,body.ct .in
 
 .wbt,.sech,.brand b,.qbig .word,.wbsub{font-family:'Fredoka','Andika','Comic Sans MS',sans-serif}
 body.fl .wbt,body.fl .sech,body.fl .brand b,body.fl .qbig .word,body.fl .wbsub{font-family:inherit}
+
+.ov{overflow-y:auto;overscroll-behavior:contain;padding:12px;box-sizing:border-box}
+.ov>.wbbox{margin:auto;max-height:none;padding:clamp(12px,2.2vh,22px) clamp(14px,3vw,30px)}
+.wbbox.conta{width:min(94vw,28rem)}
+.wbbox.conta .senha{display:block;width:100%;max-width:100%;margin:8px auto;font-size:1.1rem;padding:10px 12px;box-sizing:border-box}
+.wbbox.conta .btn{margin:6px 4px}
+.wbbox.conta .wbsub{font-size:.95rem;line-height:1.35}
+.wbbox.cfg{width:min(94vw,24rem)}
+.wbbox.cfg .rowc{padding:4px 0;font-size:1rem}
+.wbbox.cfg .rowc .btn{padding:6px 14px;min-height:2.6rem}
+.wbbox.cfg .rowc input[type=range]{width:min(46%,11rem)}
+@media (min-width:760px) and (min-height:560px){
+ .wbbox.cfg{width:min(94vw,44rem);column-count:2;column-gap:2rem}
+ .wbbox.cfg>*{break-inside:avoid}
+ .wbbox.cfg>.wbt,.wbbox.cfg>.wbbtns{column-span:all}
+}
+.wbbox.conta .wbt{font-size:clamp(1.15rem,4.6vw,1.5rem)!important;white-space:normal;overflow-wrap:anywhere;line-height:1.2}.wbbox.conta .status{min-height:0;margin:2px 0}
 body.jogando #top{display:none}body.jogando .gbar{padding-top:10px}
 html{font-size:clamp(16px,min(.3vw + 13px,.9vh + 9px),22px);-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body{max-width:100%;overflow-x:clip}#top{position:sticky;top:0;z-index:50;width:100%;box-sizing:border-box}img,svg,video,canvas{max-width:100%}.opt,.hb,.gcn{overflow-wrap:anywhere}@media (min-width:1600px){.gridw,.agecards,.wtop2,.chips{max-width:min(92vw,80rem)}}</style>
 
@@ -2878,7 +2895,7 @@ function abrePaleta(){
 S.vista=store.get('vista','grade');
 S.cfg=Object.assign({grande:0,contraste:0,fonte:0,calmo:0},store.get('cfg',{}));
 function abreAjustes(){
-  const o=el('div','ov'),box=el('div','wbbox');
+  const o=el('div','ov'),box=el('div','wbbox cfg');
   const L=[['Som',()=>S.sound,()=>$('#btn-sound').click()],['Música de fundo',()=>S.musOn,()=>{S.musOn=!S.musOn;store.set('musOn',S.musOn?1:0);}],['Efeitos sonoros',()=>S.fxOn,()=>{S.fxOn=!S.fxOn;store.set('fxOn',S.fxOn?1:0);}],['Modo leve (menos animações)',()=>S.lite,()=>$('#btn-lite').click()],
     ['Texto grande',()=>S.cfg.grande,()=>tg('grande')],['Alto contraste',()=>S.cfg.contraste,()=>tg('contraste')],
     ['Fonte mais legível',()=>S.cfg.fonte,()=>tg('fonte')],['Sem pressa (sem cronômetro)',()=>S.cfg.calmo,()=>tg('calmo')],['Tela cheia',()=>!!document.fullscreenElement,()=>{try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{});}catch(e){}}]];
@@ -3845,7 +3862,7 @@ function mjAplica(d){Object.keys(d||{}).forEach((k)=>{if(k.indexOf('atm3')===0&&
 function mjTemProgresso(){try{return Object.keys(mjColeta()).some((k)=>/stars$|phase$|tempo$/.test(k)&&localStorage.getItem(k)&&localStorage.getItem(k)!=='0'&&localStorage.getItem(k)!=='{}');}catch(e){return false;}}
 function mjLimpaLocal(){try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.indexOf('atm3')===0&&k!=='atm3g_cfg')ks.push(k);}ks.forEach((k)=>localStorage.removeItem(k));}catch(e){}}
 function abreConta12(gate){
-  const o=el('div','ov'),box=el('div','wbbox');
+  const o=el('div','ov'),box=el('div','wbbox conta');
   function msg(t,ruim){m.textContent=t;m.style.color=ruim?'#c92a2a':'#2b8a3e';}
   const m=el('div','status','');
   function tela(){
